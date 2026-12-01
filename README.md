@@ -6,22 +6,28 @@ A polite crawler that collects full-text articles from **25 Indonesian online ne
 into clean, structured JSONL: ready for media monitoring, topic and sentiment analysis, or
 building an Indonesian-language NLP corpus.
 
-## Why
+## How it works
 
-Most Indonesian news scrapers on GitHub are dead. They parse each site's index page with
-hand-written CSS/XPath selectors, so they break the moment a site redesigns. For example
-[warta-scrap](https://github.com/harryandriyan/warta-scrap) (10 outlets, last updated 2018)
-only ever collected headline, link and a raw date string, never the article text.
+1. **Find new articles.** For each outlet the crawler reads its RSS feed or Google News
+   sitemap, the lists sites publish for search engines, and keeps the articles published
+   within the last `--hours` (default 24).
+2. **Skip what it already has.** A SQLite state file remembers every URL handled in earlier
+   runs, so only new articles are fetched.
+3. **Fetch and extract.** Each article page is downloaded and its main text and metadata are
+   extracted with [trafilatura](https://trafilatura.readthedocs.io/), then cleaned with small
+   per-outlet rules (e.g. removing "Baca juga:" links).
+4. **Save.** Every article becomes one line of JSON in `data/articles-YYYY-MM-DD.jsonl`.
 
-This project takes a sturdier approach:
+All outlets are crawled concurrently in a single command.
 
-- **Discovery through RSS feeds and Google News sitemaps.** Sites publish these for search
-  engines and keep them stable across redesigns.
-- **Generic article extraction** with [trafilatura](https://trafilatura.readthedocs.io/)
-  instead of per-site selectors, plus small per-site cleanup rules.
-- **One command for every outlet**, instead of one project per site.
-- **Incremental runs.** A SQLite state file remembers every URL already handled, so running
-  it every hour only fetches what is new.
+### What one run collects
+
+A run collects the **recent articles each outlet lists in its feed or sitemap**, not every
+article the outlet has ever published. Feeds only show the latest items, typically 30 to
+200 depending on the outlet. Some feeds cover one or two sections only (for example national
+and economy news). For high-volume outlets such as detikcom, one run a day misses articles
+that dropped off the feed. Run it every one or two hours (e.g. with cron or Task Scheduler)
+to get close to the full day. Repeated runs never fetch the same article twice.
 
 ## Responsible crawling
 
