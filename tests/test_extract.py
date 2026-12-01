@@ -1,6 +1,7 @@
 import pytest
 
 from idnews.extract import category_from_url
+from idnews.sources import SOURCES
 
 
 @pytest.mark.parametrize("url, expected", [
@@ -14,3 +15,9 @@ from idnews.extract import category_from_url
 ])
 def test_category_from_url(url, expected):
     assert category_from_url(url) == expected
+
+
+def test_kompas_boilerplate_is_stripped():
+    raw = ("Tumbuh bersama kekuatan mimpi perempuan Indonesia\n        \nKompas.com - Isi berita.\n"
+           "Baca juga: Tautan lain\nBaca berita tanpa iklan. Gabung Kompas.com+")
+    assert SOURCES["kompas"].strip(raw) == "Kompas.com - Isi berita."

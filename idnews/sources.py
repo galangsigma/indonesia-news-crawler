@@ -28,6 +28,7 @@ class Source:
     def strip(self, text: str) -> str:
         for pattern in self.strip_patterns:
             text = re.sub(pattern, "", text, flags=re.MULTILINE | re.IGNORECASE)
+        text = "\n".join(line.rstrip() for line in text.splitlines())
         return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
@@ -75,7 +76,8 @@ SOURCES: dict[str, Source] = {s.key: s for s in [
     # --- News sitemaps -------------------------------------------------------
     _s("kompas", "Kompas.com", "kompas.com", "sitemap",
        ("https://www.kompas.com/sitemap.xml",), child_pattern=r"sitemap-news",
-       strip_patterns=(r"^.*Baca berita tanpa iklan.*$", r"^.*Gabung Kompas\.com\+.*$")),
+       strip_patterns=(r"^.*Baca berita tanpa iklan.*$", r"^.*Gabung Kompas\.com\+.*$",
+                       r"^\s*Tumbuh bersama kekuatan mimpi perempuan Indonesia\s*$")),
     _s("suara", "Suara.com", "suara.com", "sitemap",
        ("https://www.suara.com/sitemap.xml",), child_pattern=r"/sitemap-news\.xml"),
     _s("katadata", "Katadata", "katadata.co.id", "sitemap",
