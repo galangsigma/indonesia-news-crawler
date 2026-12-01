@@ -2,11 +2,20 @@
 
 [![CI](https://github.com/galangsigma/indonesia-news-crawler/actions/workflows/ci.yml/badge.svg)](https://github.com/galangsigma/indonesia-news-crawler/actions/workflows/ci.yml)
 
-A polite crawler that collects full-text articles from **25 Indonesian online news outlets**
-into clean, structured JSONL: ready for media monitoring, topic and sentiment analysis, or
-building an Indonesian-language NLP corpus.
+Media monitoring for Indonesian online news. It collects full-text articles from
+**25 Indonesian news outlets** and turns them into topic reports: how often a brand, person,
+institution or issue was covered, by which outlets, on which days, who had the earliest
+article, and in which articles.
 
-## How it works
+```bash
+idnews crawl                                        # collect new articles
+idnews report --topic "OJK=OJK|Otoritas Jasa Keuangan" --topic "Bank Indonesia"
+```
+
+This is the job PR teams, communication departments and political consultants usually do
+by hand or with paid tools.
+
+## How the crawler works
 
 1. **Find new articles.** For each outlet the crawler reads its RSS feed or Google News
    sitemap, the lists sites publish for search engines, and keeps the articles published
@@ -51,7 +60,7 @@ as a metadata-only fallback, but its robots.txt disallows `/rss/search`, so it i
 | News sitemap (12) | Kompas.com, Suara.com, Katadata, Merdeka.com, IDN Times, BeritaSatu, Jawa Pos, tvOnenews, RRI, Investor.id, Kontan, Kompas TV |
 | Not crawled (6) | Tempo, Tribunnews, Tirto, Bisnis.com, Media Indonesia, VOI (block automated access) |
 
-`python -m idnews --list` prints the full registry. Adding an outlet is one entry in
+`idnews sources` prints the full registry. Adding an outlet is one entry in
 [`idnews/sources.py`](idnews/sources.py).
 
 ## Install
@@ -66,22 +75,24 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e .
 ```
 
-## Usage
+This installs the `idnews` command (`python -m idnews` works too).
+
+## Usage: crawl
 
 ```bash
 # Everything published in the last 24 hours, up to 50 new articles per outlet
-python -m idnews
+idnews crawl
 
 # Selected outlets, last 6 hours
-python -m idnews --sources kompas,detik,antara --hours 6
+idnews crawl --sources kompas,detik,antara --hours 6
 
 # Quick smoke test: 2 articles per outlet
-python -m idnews --per-source 2
+idnews crawl --per-source 2
 ```
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--sources` | all | Comma-separated source keys (see `--list`) |
+| `--sources` | all | Comma-separated source keys (see `idnews sources`) |
 | `--hours` | 24 | Only articles published within this many hours |
 | `--per-source` | 50 | Max new articles fetched per outlet per run |
 | `--delay` | 2.0 | Min seconds between requests to the same host |
@@ -97,6 +108,42 @@ At the end of a run a summary is printed to stdout:
 `discovered` = candidates in the feed/sitemap window, `new` = not seen in earlier runs, then
 one count per outcome (`ok`, `empty` for pages with no article text, `error`, `disallowed`, ...).
 A `stopped` field says why an outlet was skipped (`blocked`, `robots`, `error`).
+
+## Usage: report
+
+```bash
+# One topic, last 24 hours. Aliases separated by |, matched as whole words, any case.
+idnews report --topic "OJK=OJK|Otoritas Jasa Keuangan"
+
+# Compare several topics over the last 7 days
+idnews report --days 7 --topic "Bank Indonesia=Bank Indonesia|BI Rate" --topic "OJK"
+
+# Without article excerpts, for a report you share or publish
+idnews report --topic "KPK" --no-snippets
+```
+
+Each run writes a Markdown report and a JSON file with the same data to `data/reports/`
+(change with `--output`). For every topic the report contains:
+
+- number of articles, and how many mention it in the headline
+- how many of the 25 outlets covered it, and a breakdown per outlet and per day (WIB)
+- the earliest article in the period
+- every matching article with outlet, time, section, link and an excerpt around the mention
+
+Excerpt from a real report on 938 articles crawled on 1–2 December 2026
+([full report](docs/sample-report.md)):
+
+| Topic | Articles | In headline | Outlets |
+|---|--:|--:|--:|
+| OJK | 20 | 3 | 8/25 |
+| Bank Indonesia | 35 | 4 | 15/25 |
+
+| Outlet (OJK) | Articles | |
+|---|--:|---|
+| Kontan | 8 | ████████████████████ |
+| Investor.id | 4 | ██████████ |
+| CNN Indonesia | 2 | █████ |
+| SINDOnews | 2 | █████ |
 
 ## Output
 
@@ -130,8 +177,13 @@ Articles are appended to `data/articles-YYYY-MM-DD.jsonl`, one JSON object per l
 
 ## Results
 
-Live trial on 2 December 2026 with `--per-source 2`: **all 25 outlets returned full text**,
-50 articles in **27 seconds**. Typical article length is 1,000–8,000 characters.
+Live runs on 2 December 2026:
+
+- `--per-source 2`: **all 25 outlets returned full text**, 50 articles in **27 seconds**.
+- `--per-source 40`: **938 articles in 261 seconds** (about 4.5 minutes), with no outlet
+  blocked and no failed extraction.
+
+Typical article length is 1,000–8,000 characters.
 
 ## Project layout
 
@@ -144,7 +196,8 @@ idnews/
   sources.py     Outlet registry and per-site cleanup rules
   store.py       SQLite seen-URL state + JSONL writer
   crawl.py       Runs all outlets concurrently, one report per outlet
-  cli.py         Command-line interface
+  report.py      Topic matching, aggregation and the Markdown/JSON report
+  cli.py         Command-line interface (crawl, report, sources)
 tests/           pytest suite against a mocked HTTP transport (no network)
 ```
 
