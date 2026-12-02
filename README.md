@@ -226,3 +226,8 @@ in their robots.txt. Check the terms of each outlet before any other use.
 - Section names are each outlet's own (`ekonomi` vs `business`), not a shared taxonomy.
 - Sitemaps and feeds only cover recent articles, so this collects news going forward, not
   historical archives.
+
+## License
+
+Code: [MIT](LICENSE). The license covers this code only, not the news articles it collects,
+which remain the property of their publishers.
